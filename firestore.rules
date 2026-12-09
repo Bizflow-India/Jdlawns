@@ -1,0 +1,81 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Direct app mode without user login: validate strict document schemas
+    // for all JD Lawns business collections while denying unknown paths.
+
+    match /bookings/{bookingId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.totalAmount is number
+        && request.resource.data.totalAmount > 0
+        && request.resource.data.slot in ['day', 'night']
+        && request.resource.data.status in ['confirmed', 'tentative', 'completed', 'cancelled'];
+
+      match /advance_payments/{paymentId} {
+        allow read, delete: if true;
+        allow create, update: if request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.mode in ['cash', 'upi', 'bankTransfer'];
+      }
+    }
+
+    match /booking_slots/{slotId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.bookingId is string
+        && request.resource.data.slot in ['day', 'night'];
+    }
+
+    match /expenses/{expenseId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0;
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if true;
+    }
+
+    match /lawn_services/{serviceId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0;
+    }
+
+    match /enquiries/{enquiryId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.contact is string
+        && request.resource.data.contact.size() > 0
+        && request.resource.data.slot in ['day', 'night']
+        && request.resource.data.status in ['pending', 'converted', 'closed'];
+    }
+
+    match /staff_members/{staffId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.dailyWage is number
+        && request.resource.data.dailyWage >= 0;
+    }
+
+    match /staff_attendance/{attendanceId} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.staffId is string
+        && request.resource.data.staffId.size() > 0
+        && request.resource.data.status in ['present', 'halfDay', 'absent'];
+    }
+
+    // Default deny for any other collection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
