@@ -29,6 +29,7 @@ class _BookingInvoiceScreenState extends State<BookingInvoiceScreen> {
   static final AppStrings _mrStrings = AppStrings.of(_invoiceLocale);
 
   final GlobalKey _invoiceBoundaryKey = GlobalKey();
+  final GlobalKey _rulesPage2BoundaryKey = GlobalKey();
 
   static const List<String> _standardParticularsMr = [
     'हॉल, पाणी, साफसफाई',
@@ -110,10 +111,10 @@ class _BookingInvoiceScreenState extends State<BookingInvoiceScreen> {
     return digits.length >= 10 ? digits : '';
   }
 
-  Future<Uint8List?> _captureInvoicePng() async {
+  Future<Uint8List?> _captureBoundaryPng(GlobalKey key) async {
     try {
-      final boundary = _invoiceBoundaryKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
+      final boundary =
+          key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return null;
       final image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -131,12 +132,14 @@ class _BookingInvoiceScreenState extends State<BookingInvoiceScreen> {
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final pngBytes = await _captureInvoicePng();
+      final pngBytes = await _captureBoundaryPng(_invoiceBoundaryKey);
+      final rulesPage2Bytes = await _captureBoundaryPng(_rulesPage2BoundaryKey);
       final pdfBytes = await InvoicePdfService.buildCashMemoPdf(
         booking: booking,
         settings: settings,
         invoiceNo: invoiceNo,
         renderedInvoicePng: pngBytes,
+        renderedRulesPage2Png: rulesPage2Bytes,
       );
       await Printing.sharePdf(
         bytes: pdfBytes,
@@ -164,12 +167,15 @@ class _BookingInvoiceScreenState extends State<BookingInvoiceScreen> {
 
     if (!kIsWeb) {
       try {
-        final pngBytes = await _captureInvoicePng();
+        final pngBytes = await _captureBoundaryPng(_invoiceBoundaryKey);
+        final rulesPage2Bytes =
+            await _captureBoundaryPng(_rulesPage2BoundaryKey);
         final pdfBytes = await InvoicePdfService.buildCashMemoPdf(
           booking: booking,
           settings: settings,
           invoiceNo: invoiceNo,
           renderedInvoicePng: pngBytes,
+          renderedRulesPage2Png: rulesPage2Bytes,
         );
         final shared = await Printing.sharePdf(
           bytes: pdfBytes,
@@ -810,6 +816,16 @@ class _BookingInvoiceScreenState extends State<BookingInvoiceScreen> {
 
                 const SizedBox(height: 14),
 
+                // Official 2-page JD Lawns Rules & Customer Consent Form
+                _RulesPdfPagesCard(
+                  title: strings.rulesAndConditionsTitle,
+                  customerName: booking.customerName,
+                  customerPhone: booking.phone,
+                  page2BoundaryKey: _rulesPage2BoundaryKey,
+                ),
+
+                const SizedBox(height: 14),
+
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF16A34A),
@@ -929,6 +945,147 @@ class _SummaryRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RulesPdfPagesCard extends StatelessWidget {
+  const _RulesPdfPagesCard({
+    required this.title,
+    required this.customerName,
+    required this.customerPhone,
+    required this.page2BoundaryKey,
+  });
+
+  final String title;
+  final String customerName;
+  final String customerPhone;
+  final GlobalKey page2BoundaryKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final digits = customerPhone.replaceAll(RegExp(r'[^0-9]'), '');
+    final tenDigits = digits.length >= 10
+        ? digits.substring(digits.length - 10)
+        : digits.padRight(10, ' ');
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFDC2626).withAlpha(70),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.description_outlined,
+                size: 18,
+                color: Color(0xFFB91C1C),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '$title (संपूर्ण प्रत व ग्राहक संमती)',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                    color: Color(0xFF991B1B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset(
+              'assets/images/jd_rules_page1.jpg',
+              fit: BoxFit.fitWidth,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: RepaintBoundary(
+              key: page2BoundaryKey,
+              child: AspectRatio(
+                aspectRatio: 2100 / 2970,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final w = constraints.maxWidth;
+                    final h = constraints.maxHeight;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          'assets/images/jd_rules_page2.jpg',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                        // Pre-filled Customer Name on "बुकिंग करणाऱ्याचे नाव:-"
+                        Positioned(
+                          left: w * 0.265,
+                          top: h * 0.793,
+                          width: w * 0.61,
+                          height: h * 0.020,
+                          child: Align(
+                            alignment: Alignment.bottomLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.bottomLeft,
+                              child: Text(
+                                customerName,
+                                style: TextStyle(
+                                  fontSize: h * 0.0155,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF111827),
+                                  height: 1.0,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Pre-filled 10-digit Mobile Number in "मोबाईल नं." boxes
+                        Positioned(
+                          left: w * 0.13524,
+                          top: h * 0.84411,
+                          width: w * 0.30714,
+                          height: h * 0.02323,
+                          child: Row(
+                            children: List.generate(
+                              10,
+                              (i) => Expanded(
+                                child: Center(
+                                  child: Text(
+                                    tenDigits[i],
+                                    style: TextStyle(
+                                      fontSize: h * 0.0145,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF111827),
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

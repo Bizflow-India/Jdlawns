@@ -17,11 +17,44 @@ class InvoicePdfService {
     'खुर्ची व टेबल व्यवस्था',
   ];
 
+  static Future<pw.MemoryImage?> _loadAssetImage(String path) async {
+    try {
+      final data = await rootBundle.load(path);
+      return pw.MemoryImage(data.buffer.asUint8List());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _appendRulesPages(
+    pw.Document pdf, {
+    Uint8List? renderedRulesPage2Png,
+  }) async {
+    final page1 = await _loadAssetImage('assets/images/jd_rules_page1.jpg');
+    final pw.MemoryImage? page2 =
+        (renderedRulesPage2Png != null && renderedRulesPage2Png.isNotEmpty)
+            ? pw.MemoryImage(renderedRulesPage2Png)
+            : await _loadAssetImage('assets/images/jd_rules_page2.jpg');
+    for (final rulesImg in [page1, page2]) {
+      if (rulesImg == null) continue;
+      pdf.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(8),
+          build: (_) => pw.Center(
+            child: pw.Image(rulesImg, fit: pw.BoxFit.contain),
+          ),
+        ),
+      );
+    }
+  }
+
   static Future<Uint8List> buildCashMemoPdf({
     required Booking booking,
     required LawnSettings settings,
     required String invoiceNo,
     Uint8List? renderedInvoicePng,
+    Uint8List? renderedRulesPage2Png,
   }) async {
     if (renderedInvoicePng != null && renderedInvoicePng.isNotEmpty) {
       final imagePdf = pw.Document();
@@ -34,6 +67,10 @@ class InvoicePdfService {
             child: pw.Image(invoiceImage, fit: pw.BoxFit.contain),
           ),
         ),
+      );
+      await _appendRulesPages(
+        imagePdf,
+        renderedRulesPage2Png: renderedRulesPage2Png,
       );
       return imagePdf.save();
     }
@@ -388,6 +425,10 @@ class InvoicePdfService {
       ),
     );
 
+    await _appendRulesPages(
+      pdf,
+      renderedRulesPage2Png: renderedRulesPage2Png,
+    );
     return pdf.save();
   }
 

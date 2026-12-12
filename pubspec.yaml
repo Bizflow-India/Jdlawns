@@ -63,6 +63,8 @@ flutter:
   assets:
     - assets/images/jd_logo.png
     - assets/images/jd_letterhead_header.jpg
+    - assets/images/jd_rules_page1.jpg
+    - assets/images/jd_rules_page2.jpg
 
   # To add assets to your application, add an assets section, like this:
   # assets:

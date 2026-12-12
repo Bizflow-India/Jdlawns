@@ -577,6 +577,11 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(
+        find.text('लॉनचे नियम व अटी (संपूर्ण प्रत व ग्राहक संमती)'),
+        findsOneWidget,
+      );
+      expect(find.text('Deshmukh Wedding'), findsOneWidget);
       expect(find.text('WhatsApp वर शेअर करा'), findsOneWidget);
       expect(find.text('Copy Bill Text'), findsNothing);
       expect(find.byIcon(Icons.copy_all_rounded), findsNothing);
